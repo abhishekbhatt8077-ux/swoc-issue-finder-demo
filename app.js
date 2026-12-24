@@ -1,17 +1,17 @@
-import { samples } from './samples.js?v=6';
-import { parseSkills, rankIssues } from './ranking.js?v=6';
-import { filterOptions, resultView } from './filters.js?v=6';
-import { parseRepoUrls } from './github.js?v=6';
-import { resolveTheme, loadTheme, saveTheme } from './theme.js?v=6';
-import { searchUrl, readSearchUrl, copySearchLink, focusResults } from './search-url.js?v=6';
-import { loadSaved, persistSaved, toggleSaved } from './saved.js?v=6';
-import { SKILL_GROUPS, skillSelected, toggleSkill } from './skills.js?v=6';
-import { discoverIssues } from './discovery.js?v=6';
-import { searchRepos } from './search.js?v=6';
-import { loadPreferences, savePreferences } from './preferences.js?v=6';
-import { issueActivity, relativeActivity } from './activity.js?v=6';
-import { runExample, searchExample } from './example.js?v=6';
-import { PAGE_SIZE, resultPage, issueLinkAttributes } from './display.js?v=6';
+import { samples, SAMPLE_DATE } from './samples.js?v=9';
+import { parseSkills, rankIssues } from './ranking.js?v=9';
+import { filterOptions, resultView } from './filters.js?v=9';
+import { parseRepoUrls } from './github.js?v=9';
+import { resolveTheme, loadTheme, saveTheme } from './theme.js?v=9';
+import { searchUrl, readSearchUrl, copySearchLink, focusResults } from './search-url.js?v=9';
+import { loadSaved, persistSaved, toggleSaved } from './saved.js?v=9';
+import { SKILL_GROUPS, skillSelected, toggleSkill } from './skills.js?v=9';
+import { discoverIssues } from './discovery.js?v=9';
+import { searchRepos } from './search.js?v=9';
+import { loadPreferences, savePreferences } from './preferences.js?v=9';
+import { issueActivity, relativeActivity } from './activity.js?v=9';
+import { runExample, searchExample } from './example.js?v=9';
+import { PAGE_SIZE, resultPage, issueLinkAttributes, groupIssues } from './display.js?v=9';
 const themeToggle = document.querySelector('#theme-toggle');
 const systemToggle = document.querySelector('#theme-system');
 const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
@@ -57,28 +57,55 @@ const preferences = loadPreferences();
 reposInput.value = preferences.repos;
 skillsInput.value = preferences.skills;
 const chipContainer = document.querySelector('#skill-chips');
+const popular = document.querySelector('#popular-skills');
+const selected = document.querySelector('#selected-skills');
 const chips = [];
 function syncChips() {
   for (const [button, skill] of chips) button.setAttribute('aria-pressed', String(skillSelected(skillsInput.value, skill)));
+  selected.replaceChildren();
+  const values = skillsInput.value.split(',').map(value => value.trim()).filter(Boolean);
+  if (!values.length) {
+    const hint = document.createElement('span');
+    hint.className = 'skill-placeholder';
+    hint.textContent = 'a few skills';
+    selected.append(hint);
+  }
+  for (const skill of values) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'selected-skill';
+    button.textContent = skill + ' ×';
+    button.setAttribute('aria-label', 'Remove ' + skill);
+    button.addEventListener('click', () => {
+      skillsInput.value = toggleSkill(skillsInput.value, skill);
+      rememberInputs();
+      syncChips();
+      skillsInput.focus();
+    });
+    selected.append(button);
+  }
 }
+function makeChip(skill) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'chip';
+  button.textContent = skill;
+  button.addEventListener('click', () => {
+    skillsInput.value = toggleSkill(skillsInput.value, skill);
+    rememberInputs();
+    syncChips();
+  });
+  chips.push([button, skill]);
+  return button;
+}
+const popularSkills = ['JavaScript', 'Python', 'TypeScript', 'HTML', 'CSS'];
+for (const skill of popularSkills) popular.append(makeChip(skill));
 for (const [group, values] of Object.entries(SKILL_GROUPS)) {
   const field = document.createElement('fieldset');
   const legend = document.createElement('legend');
   legend.textContent = group;
   field.append(legend);
-  for (const skill of values) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'chip';
-    button.textContent = skill;
-    button.addEventListener('click', () => {
-      skillsInput.value = toggleSkill(skillsInput.value, skill);
-      rememberInputs();
-      syncChips();
-    });
-    chips.push([button, skill]);
-    field.append(button);
-  }
+  for (const skill of values.filter(value => !popularSkills.includes(value))) field.append(makeChip(skill));
   chipContainer.append(field);
 }
 skillsInput.addEventListener('input', syncChips);
@@ -176,75 +203,95 @@ languageFilter.addEventListener('change', applyFilters);
 skillsFilter.addEventListener('change', applyFilters);
 function render(items) {
   results.replaceChildren();
-  for (const item of items) {
-    const card = document.createElement('article');
-    card.className = 'issue';
-    const heading = document.createElement('h3');
-    const link = document.createElement('a');
-    Object.assign(link, issueLinkAttributes(item.html_url));
-    link.textContent = item.title;
-    heading.append(link);
-    card.append(heading);
-    if (item.beginner) {
-      const badge = document.createElement('span');
-      badge.className = 'beginner-badge';
-      badge.textContent = 'Beginner friendly';
-      card.append(badge);
+  const groups = groupIssues(items);
+  for (const [name, entries] of groups) {
+    if (!entries.length) continue;
+    const group = document.createElement('section');
+    group.className = 'issue-group';
+    const groupTitle = document.createElement('h3');
+    groupTitle.className = 'group-title';
+    groupTitle.textContent = name;
+    group.append(groupTitle);
+    for (const item of entries) {
+      const row = document.createElement('article');
+      row.className = 'issue';
+      const body = document.createElement('div');
+      body.className = 'issue-body';
+      const heading = document.createElement('h4');
+      const link = document.createElement('a');
+      Object.assign(link, issueLinkAttributes(item.html_url));
+      link.textContent = item.title;
+      heading.append(link);
+      const titleLine = document.createElement('div');
+      titleLine.className = 'issue-title';
+      titleLine.append(heading);
+      if (item.beginner) {
+        const badge = document.createElement('span');
+        badge.className = 'beginner-badge';
+        badge.textContent = 'Beginner friendly';
+        titleLine.append(badge);
+      }
+      body.append(titleLine);
+      const activity = document.createElement('time');
+      if (Number.isFinite(Date.parse(item.updated_at))) {
+        activity.dateTime = item.updated_at;
+        activity.title = new Date(item.updated_at).toLocaleString();
+      }
+      activity.textContent = relativeActivity(item.updated_at);
+      const { comments, inactive } = issueActivity(item);
+      const meta = document.createElement('p');
+      meta.className = 'issue-meta';
+      meta.append(document.createTextNode([item.repository, item.language || 'Unknown language'].filter(Boolean).join(' · ') + ' · '),
+        activity, document.createTextNode(' · ' + comments + (comments === 1 ? ' reply' : ' replies')));
+      body.append(meta);
+      const tags = document.createElement('div');
+      tags.className = 'tags';
+      for (const label of item.labels ?? []) {
+        const tag = document.createElement('span');
+        tag.className = 'tag';
+        tag.textContent = typeof label === 'string' ? label : label.name;
+        tags.append(tag);
+      }
+      if (tags.childElementCount) body.append(tags);
+      const reason = document.createElement('p');
+      reason.className = 'reason';
+      reason.textContent = item.reason;
+      if (item.reason) body.append(reason);
+      if (inactive) {
+        const note = document.createElement('p');
+        note.className = 'inactive';
+        note.textContent = 'May be inactive';
+        body.append(note);
+      }
+      row.append(body);
+      if (/^https:\/\/github\.com\/[^/]+\/[^/]+\/issues\/\d+$/.test(item.html_url ?? '')) {
+        const save = document.createElement('button');
+        const isSaved = savedItems.some(entry => entry.html_url === item.html_url);
+        save.type = 'button';
+        save.className = 'save-issue';
+        save.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 3h12v18l-6-4-6 4z"/></svg>';
+        save.setAttribute('aria-label', (isSaved ? 'Remove saved issue: ' : 'Save issue: ') + item.title);
+        save.setAttribute('aria-pressed', String(isSaved));
+        save.addEventListener('click', () => {
+          savedItems = toggleSaved(savedItems, item);
+          const persisted = persistSaved(savedItems);
+          showFiltered();
+          const replacement = [...results.querySelectorAll('.save-issue')].find(button =>
+            button.getAttribute('aria-label') === (isSaved ? 'Save issue: ' : 'Remove saved issue: ') + item.title);
+          (replacement || savedButton).focus();
+          if (!persisted) status.textContent += ' Storage is unavailable; changes last until this page closes.';
+        });
+        row.append(save);
+      }
+      group.append(row);
     }
-    if (item.repository || item.language) {
-      const context = document.createElement('p');
-      context.className = 'context';
-      context.textContent = [item.repository, item.language || 'Unknown language'].filter(Boolean).join(' · ');
-      card.append(context);
-    }
-    for (const label of item.labels ?? []) {
-      const tag = document.createElement('span');
-      tag.className = 'tag';
-      tag.textContent = typeof label === 'string' ? label : label.name;
-      card.append(tag);
-    }
-    const detail = document.createElement('p');
-    detail.textContent = item.reason;
-    const activity = document.createElement('time');
-    if (Number.isFinite(Date.parse(item.updated_at))) {
-      activity.dateTime = item.updated_at;
-      activity.title = new Date(item.updated_at).toLocaleString();
-    }
-    activity.textContent = relativeActivity(item.updated_at);
-    const { comments, inactive } = issueActivity(item);
-    const commentCount = document.createElement('small');
-    commentCount.textContent = comments + (comments === 1 ? ' comment' : ' comments');
-    const meta = document.createElement('p');
-    meta.className = 'issue-meta';
-    meta.append(document.createTextNode('Last activity: '), activity, document.createTextNode(' · '), commentCount);
-    detail.className = 'reason';
-    card.append(detail, meta);
-    if (inactive) {
-      const note = document.createElement('p');
-      note.className = 'inactive';
-      note.textContent = 'May be inactive';
-      card.append(note);
-    }
-    if (/^https:\/\/github\.com\/[^/]+\/[^/]+\/issues\/\d+$/.test(item.html_url ?? '')) {
-      const save = document.createElement('button');
-      const isSaved = savedItems.some(entry => entry.html_url === item.html_url);
-      save.type = 'button';
-      save.className = 'secondary save-issue';
-      save.textContent = isSaved ? 'Remove from saved' : 'Save issue';
-      save.setAttribute('aria-pressed', String(isSaved));
-      save.addEventListener('click', () => {
-        savedItems = toggleSaved(savedItems, item);
-        const persisted = persistSaved(savedItems);
-        showFiltered();
-        if (!persisted) status.textContent += ' Storage is unavailable; changes last until this page closes.';
-      });
-      card.append(save);
-    }
-    results.append(card);
+    results.append(group);
   }
 }
 setItems(rankIssues(samples, []));
-status.textContent = "";
+snapshotNote.textContent = 'Saved example results · captured ' + new Date(SAMPLE_DATE).toLocaleDateString();
+snapshotNote.hidden = false;
+status.textContent = '';
 let restoringSearch = false;
 function restoreSearchFromUrl() {
   const query = readSearchUrl(location.href);
