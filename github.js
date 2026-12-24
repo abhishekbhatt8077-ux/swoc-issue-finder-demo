@@ -13,7 +13,7 @@ export function parseRepoUrls(input) {
     if (!['https:', 'http:'].includes(url.protocol) || !githubHost || url.port ||
         url.username || url.password || (!repoPath && !issuesPath) ||
         (repoPath && (url.search || url.hash))) {
-      throw new Error('Use repository URLs like https://github.com/owner/repository.');
+      throw new Error('Use GitHub repository URLs like https://github.com/owner/repository.');
     }
     const [owner, rawRepo] = parts;
     const repo = rawRepo.replace(/\.git$/i, '');
@@ -35,29 +35,44 @@ export class GitHubError extends Error {
   }
 }
 
-export async function requestGitHub(url, fetcher = fetch) {
-  let response;
-  try {
-    response = await fetcher(url, {
-      headers: { Accept: 'application/vnd.github+json' },
-      credentials: 'omit'
-    });
-  } catch {
-    throw new GitHubError('Could not reach GitHub. Check your connection and try again.', 'network');
-  }
-  if (!response.ok) {
-    const remaining = response.headers?.get('x-ratelimit-remaining');
-    const retryAfter = response.headers?.get('retry-after');
-    if (response.status === 429 || (response.status === 403 && (remaining === '0' || retryAfter))) {
-      const reset = Number(response.headers?.get('x-ratelimit-reset'));
-      const retry = Number(retryAfter);
-      const resetAt = reset > 0 ? reset * 1000 : retry > 0 ? Date.now() + retry * 1000 : null;
-      throw new GitHubError('GitHub rate limit reached. Try again later.', 'rate-limit', resetAt);
+export async function requestGitHub(url, fetcher = fetch, timeoutMs = 15000) {
+  const controller = new AbortController();
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new GitHubError('GitHub did not respond in time. Please try again.', 'timeout'));
+      controller.abort();
+    }, timeoutMs);
+  });
+  const load = async () => {
+    let response;
+    try {
+      response = await fetcher(url, {
+        headers: { Accept: 'application/vnd.github+json' },
+        credentials: 'omit', signal: controller.signal
+      });
+    } catch {
+      throw new GitHubError('Could not reach GitHub. Check your connection and try again.', 'network');
     }
-    if (response.status === 404) throw new GitHubError('Repository not found or not public.', 'not-found');
-    throw new GitHubError('GitHub could not complete the request (HTTP ' + response.status + ').', 'http');
-  }
-  return { data: await response.json(), headers: response.headers };
+    if (!response.ok) {
+      const remaining = response.headers?.get('x-ratelimit-remaining');
+      const retryAfter = response.headers?.get('retry-after');
+      if (response.status === 429 || (response.status === 403 && (remaining === '0' || retryAfter))) {
+        const reset = Number(response.headers?.get('x-ratelimit-reset'));
+        const retry = Number(retryAfter);
+        const resetAt = reset > 0 ? reset * 1000 : retry > 0 ? Date.now() + retry * 1000 : null;
+        throw new GitHubError('GitHub rate limit reached. Try again later.', 'rate-limit', resetAt);
+      }
+      if (response.status === 404) throw new GitHubError('Repository not found or not public.', 'not-found');
+      throw new GitHubError('GitHub could not complete the request (HTTP ' + response.status + ').', 'http');
+    }
+    let data;
+    try { data = await response.json(); }
+    catch { throw new GitHubError('GitHub returned an unreadable response. Please try again.', 'response'); }
+    return { data, headers: response.headers };
+  };
+  try { return await Promise.race([load(), timeout]); }
+  finally { clearTimeout(timer); }
 }
 
 export async function fetchRepoIssues(repo, fetcher = fetch) {

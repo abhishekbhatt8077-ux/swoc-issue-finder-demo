@@ -1,4 +1,4 @@
-import { normalizeSkill } from './skills.js?v=6';
+import { normalizeSkill } from './skills.js?v=11';
 export function parseSkills(input) {
   return [...new Set(input.split(',').map(normalizeSkill).filter(Boolean))];
 }
@@ -33,7 +33,8 @@ export function isExcludedLabel(label) {
 function containsSkill(text, skill) {
   const escaped = skill.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const end = skill === 'c' ? '(?![\\p{L}\\p{N}_+#])' : '(?![\\p{L}\\p{N}_])';
-  return new RegExp('(?<![\\p{L}\\p{N}_])' + escaped + end, 'u').test(text);
+  const start = skill === 'c' ? '(?<!objective-)(?<![\\p{L}\\p{N}_])' : '(?<![\\p{L}\\p{N}_])';
+  return new RegExp(start + escaped + end, 'u').test(text);
 }
 
 // The input uses GitHub issue fields plus an optional repository language.

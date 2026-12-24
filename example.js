@@ -1,5 +1,5 @@
-import { discoverIssues } from './discovery.js?v=6';
-import { EXAMPLE_SNAPSHOT } from './example-snapshot.js?v=10';
+import { discoverIssues } from './discovery.js?v=11';
+import { EXAMPLE_SNAPSHOT } from './example-snapshot.js?v=11';
 export const EXAMPLE = { repos: '', skills: 'Python, JavaScript' };
 
 export function runExample(reposInput, skillsInput, submit) {
@@ -10,7 +10,7 @@ export function runExample(reposInput, skillsInput, submit) {
 
 export async function searchExample(skills, discover = discoverIssues) {
   const result = await discover(skills);
-  if (!result.issues.length && result.failures.some(failure => failure.kind === 'rate-limit')) {
+  if (!result.issues.length && result.failures.some(failure => ['rate-limit', 'network', 'timeout'].includes(failure.kind))) {
     return { issues: EXAMPLE_SNAPSHOT.issues, failures: result.failures, snapshotDate: EXAMPLE_SNAPSHOT.capturedAt };
   }
   return result;

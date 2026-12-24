@@ -172,3 +172,17 @@ small { font-size: .84rem; }
 .add-skill-row button { flex: none; }
 #skill-error { color: #ffdf98; }
 .results-heading h2 { overflow-wrap: anywhere; }
+
+#scope-note { color: #d1dced; font-size: .9rem; }
+@media (max-width: 420px) {
+  .header-inner { flex-wrap: wrap; }
+  .theme-controls { max-width: 100%; flex-wrap: wrap; }
+}
+.selected-skill { display: inline-block; white-space: normal; overflow-wrap: anywhere; }
+#finder { grid-template-columns: minmax(0, 1fr); }
+#finder > * { min-width: 0; }
+.chip { max-width: 100%; overflow-wrap: anywhere; }
+@media (min-width: 850px) {
+  #finder { grid-template-columns: minmax(0, 1fr) auto; }
+}
+summary { max-width: 100%; flex-wrap: wrap; }

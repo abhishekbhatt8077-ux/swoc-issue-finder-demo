@@ -1,4 +1,4 @@
-import { isBeginnerLabel } from './ranking.js?v=10';
+import { isBeginnerLabel } from './ranking.js?v=11';
 
 export const PAGE_SIZE = 20;
 

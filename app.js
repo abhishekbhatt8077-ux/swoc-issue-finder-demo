@@ -1,17 +1,17 @@
-import { samples, SAMPLE_DATE } from './samples.js?v=10';
-import { parseSkills, rankIssues } from './ranking.js?v=10';
-import { filterOptions, resultView } from './filters.js?v=10';
-import { parseRepoUrls } from './github.js?v=10';
-import { resolveTheme, loadTheme, saveTheme } from './theme.js?v=10';
-import { searchUrl, readSearchUrl, copySearchLink, focusResults } from './search-url.js?v=10';
-import { loadSaved, persistSaved, toggleSaved } from './saved.js?v=10';
-import { SKILL_GROUPS, POPULAR_SKILLS, skillSelected, toggleSkill, addSkills } from './skills.js?v=10';
-import { discoverIssues } from './discovery.js?v=10';
-import { searchRepos } from './search.js?v=10';
-import { loadPreferences, savePreferences } from './preferences.js?v=10';
-import { issueActivity, relativeActivity } from './activity.js?v=10';
-import { runExample, searchExample } from './example.js?v=10';
-import { PAGE_SIZE, resultPage, issueLinkAttributes, groupIssues, displayIssueTags, resultsHeading } from './display.js?v=10';
+import { samples, SAMPLE_DATE } from './samples.js?v=11';
+import { parseSkills, rankIssues } from './ranking.js?v=11';
+import { filterOptions, resultView } from './filters.js?v=11';
+import { parseRepoUrls } from './github.js?v=11';
+import { resolveTheme, loadTheme, saveTheme } from './theme.js?v=11';
+import { searchUrl, readSearchUrl, copySearchLink, focusResults } from './search-url.js?v=11';
+import { loadSaved, changeSaved, SAVED_KEY } from './saved.js?v=11';
+import { SKILL_GROUPS, POPULAR_SKILLS, skillSelected, toggleSkill, addSkills } from './skills.js?v=11';
+import { discoverIssues } from './discovery.js?v=11';
+import { searchRepos } from './search.js?v=11';
+import { loadPreferences, savePreferences } from './preferences.js?v=11';
+import { issueActivity, relativeActivity } from './activity.js?v=11';
+import { runExample, searchExample } from './example.js?v=11';
+import { PAGE_SIZE, resultPage, issueLinkAttributes, groupIssues, displayIssueTags, resultsHeading } from './display.js?v=11';
 const themeToggle = document.querySelector('#theme-toggle');
 const systemToggle = document.querySelector('#theme-system');
 const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
@@ -67,6 +67,10 @@ function addCustomSkill() {
 const preferences = loadPreferences();
 reposInput.value = preferences.repos;
 skillsInput.value = preferences.skills;
+if (preferences.repos.trim()) document.querySelector('#repo-options').open = true;
+const scopeNote = document.querySelector('#scope-note');
+function updateScope() { scopeNote.hidden = !reposInput.value.trim(); }
+updateScope();
 const chipContainer = document.querySelector('#skill-chips');
 const popular = document.querySelector('#popular-skills');
 const selected = document.querySelector('#selected-skills');
@@ -121,8 +125,10 @@ for (const [group, values] of Object.entries(SKILL_GROUPS)) {
   const field = document.createElement('fieldset');
   const legend = document.createElement('legend');
   legend.textContent = group;
+  const remaining = values.filter(value => !popularSkills.includes(value));
+  if (!remaining.length) continue;
   field.append(legend);
-  for (const skill of values.filter(value => !popularSkills.includes(value))) field.append(makeChip(skill));
+  for (const skill of remaining) field.append(makeChip(skill));
   chipContainer.append(field);
 }
 document.querySelector('#add-skill').addEventListener('click', () => {
@@ -139,7 +145,7 @@ syncChips();
 function rememberInputs() {
   savePreferences({ repos: reposInput.value, skills: skillsInput.value });
 }
-reposInput.addEventListener('input', rememberInputs);
+reposInput.addEventListener('input', () => { rememberInputs(); updateScope(); });
 let pendingExample = false;
 exampleButton.addEventListener('click', () => {
   newSkill.value = '';
@@ -169,9 +175,17 @@ const languageFilter = document.querySelector('#language-filter');
 const skillsFilter = document.querySelector('#skills-filter');
 let rankedItems = [];
 let savedItems = loadSaved();
+window.addEventListener('storage', event => {
+  if (event.key === SAVED_KEY || event.key === null) {
+    savedItems = loadSaved();
+    if (viewingSaved || rankedItems.length) showFiltered();
+  }
+});
 let viewingSaved = false;
 let hasSearched = false;
 let activeSkills = [];
+let searchSequence = 0;
+let notice = { snapshotDate: SAMPLE_DATE, failures: [], message: '', rate: false, failed: false };
 const savedButton = document.querySelector('#view-saved');
 savedButton.addEventListener('click', () => {
   viewingSaved = !viewingSaved;
@@ -203,23 +217,31 @@ function setItems(items) {
 function showFiltered() {
   if (viewingSaved) {
     resultsTitle.textContent = 'Saved issues';
-    const page = resultPage(savedItems, visibleLimit);
+    const page = resultPage(groupIssues(savedItems).flatMap(([, entries]) => entries), visibleLimit);
     render(page.items);
     filters.hidden = true;
     showMore.hidden = !page.hasMore;
-    status.textContent = savedItems.length ? savedItems.length + ' saved issues. ' + page.items.length + ' shown.' : 'No saved issues yet.';
+    snapshotNote.hidden = true;
+    rateHint.hidden = true;
+    showFailures([]);
+    status.textContent = savedItems.length ? savedItems.length + (savedItems.length === 1 ? ' saved issue. ' : ' saved issues. ') + page.items.length + ' shown.' : 'No saved issues yet.';
     return;
   }
   filters.hidden = !rankedItems.length;
   const { items: visible, total, matched } = resultView(rankedItems, labelFilter.value, languageFilter.value, skillsFilter.checked);
-  resultsTitle.textContent = hasSearched ? resultsHeading(visible.length, activeSkills) : 'Example issues';
-  const page = resultPage(visible, visibleLimit);
+  resultsTitle.textContent = notice.failed ? 'Search unavailable' : hasSearched ? resultsHeading(visible.length, activeSkills) : 'Example issues';
+  snapshotNote.hidden = !notice.snapshotDate;
+  if (notice.snapshotDate) snapshotNote.textContent = 'Saved example results · captured ' + new Date(notice.snapshotDate).toLocaleDateString();
+  rateHint.hidden = !notice.rate;
+  showFailures(notice.failures);
+  const page = resultPage(groupIssues(visible).flatMap(([, entries]) => entries), visibleLimit);
   render(page.items);
   showMore.hidden = !page.hasMore;
   if (rankedItems.length) {
-    status.textContent = matched + ' of ' + total + ' issues match your skills. ' + page.items.length + ' shown.';
+    status.textContent = matched + ' of ' + total + (total === 1 ? ' issue matches' : ' issues match') + ' your skills. ' + page.items.length + ' shown.';
     if (!visible.length) status.textContent += ' Change the filters to see more results.';
-  }
+    if (notice.message) status.textContent += ' ' + notice.message;
+  } else status.textContent = notice.message;
 }
 
 function applyFilters() {
@@ -305,8 +327,9 @@ function render(items) {
         save.setAttribute('aria-label', (isSaved ? 'Remove saved issue: ' : 'Save issue: ') + item.title);
         save.setAttribute('aria-pressed', String(isSaved));
         save.addEventListener('click', () => {
-          savedItems = toggleSaved(savedItems, item);
-          const persisted = persistSaved(savedItems);
+          const change = changeSaved(savedItems, item);
+          savedItems = change.items;
+          const persisted = change.persisted;
           showFiltered();
           const replacement = [...results.querySelectorAll('.save-issue')].find(button =>
             button.getAttribute('aria-label') === (isSaved ? 'Save issue: ' : 'Remove saved issue: ') + item.title);
@@ -321,21 +344,51 @@ function render(items) {
   }
 }
 setItems(rankIssues(samples, []));
-snapshotNote.textContent = 'Saved example results · captured ' + new Date(SAMPLE_DATE).toLocaleDateString();
-snapshotNote.hidden = false;
 status.textContent = '';
 let restoringSearch = false;
+function resetToInitial() {
+  searchSequence++;
+  viewingSaved = false;
+  hasSearched = false;
+  activeSkills = [];
+  notice = { snapshotDate: SAMPLE_DATE, failures: [], message: '', rate: false, failed: false };
+  reposInput.value = preferences.repos;
+  updateScope();
+  skillsInput.value = preferences.skills;
+  newSkill.value = '';
+  savedButton.textContent = 'Saved issues';
+  submit.disabled = false;
+  exampleButton.disabled = false;
+  resetFilters();
+  syncChips();
+  setItems(rankIssues(samples, []));
+}
+function resetFilters() {
+  labelFilter.value = '';
+  languageFilter.value = '';
+  skillsFilter.checked = false;
+}
 function restoreSearchFromUrl() {
   const query = readSearchUrl(location.href);
-  if (!query) return;
-  reposInput.value = query.repos;
-  skillsInput.value = query.skills;
-  syncChips();
-  if (query.skills.trim()) {
-    restoringSearch = true;
-    form.requestSubmit();
-    restoringSearch = false;
+  if (!query) { resetToInitial(); return; }
+  if (!query.skills.trim()) {
+    resetToInitial();
+    reposInput.value = query.repos;
+    skillsInput.value = '';
+    syncChips();
+    updateScope();
+    if (query.repos.trim()) document.querySelector('#repo-options').open = true;
+    return;
   }
+  reposInput.value = query.repos;
+  updateScope();
+  skillsInput.value = query.skills;
+  newSkill.value = '';
+  if (query.repos.trim()) document.querySelector('#repo-options').open = true;
+  syncChips();
+  restoringSearch = true;
+  form.requestSubmit();
+  restoringSearch = false;
 }
 window.addEventListener('popstate', restoreSearchFromUrl);
 form.addEventListener('submit', async event => {
@@ -347,13 +400,15 @@ form.addEventListener('submit', async event => {
     return;
   }
   skillError.hidden = true;
+  const sequence = ++searchSequence;
   const isExample = pendingExample;
   pendingExample = false;
-  snapshotNote.hidden = true;
-  rateHint.hidden = true;
+  notice = { snapshotDate: null, failures: [], message: '', rate: false, failed: false };
+  resetFilters();
   viewingSaved = false;
   savedButton.textContent = 'Saved issues';
   rememberInputs();
+  updateScope();
   syncChips();
   showFailures([]);
   let repos;
@@ -362,8 +417,12 @@ form.addEventListener('submit', async event => {
   } catch (error) {
     hasSearched = true;
     activeSkills = skillsInput.value.split(',').map(value => value.trim()).filter(Boolean);
+    notice.message = error.message;
+    notice.failed = true;
     setItems([]);
-    status.textContent = error.message;
+    submit.disabled = false;
+    exampleButton.disabled = false;
+    document.querySelector('#repo-options').open = true;
     reposInput.focus();
     return;
   }
@@ -376,34 +435,39 @@ form.addEventListener('submit', async event => {
   activeSkills = skillsInput.value.split(',').map(value => value.trim()).filter(Boolean);
   setItems([]);
   resultsTitle.textContent = 'Searching issues…';
-  status.textContent = 'Searching GitHub for open issues…';
+  notice.message = 'Searching GitHub for open issues…';
+  status.textContent = notice.message;
   submit.disabled = true;
   exampleButton.disabled = true;
   try {
     const result = repos.length ? await searchRepos(repos) :
       isExample ? await searchExample(skills) : await discoverIssues(skills);
+    if (sequence !== searchSequence) return;
     const { issues, failures, skipped = 0, snapshotDate } = result;
-    if (snapshotDate) {
-      snapshotNote.textContent = 'Saved example results · captured ' + new Date(snapshotDate).toLocaleDateString();
-      snapshotNote.hidden = false;
-    }
-    rateHint.hidden = !(repos.length && failures.some(failure => failure.kind === 'rate-limit'));
     const ranked = rankIssues(issues, skills);
+    const failed = !ranked.length && failures.length > 0;
+    notice = {
+      snapshotDate: snapshotDate ?? null, failures: snapshotDate ? [] : failures,
+      rate: Boolean(repos.length && failures.some(failure => failure.kind === 'rate-limit')),
+      failed: failed && !snapshotDate,
+      message: failed ? 'Search could not be completed. Please try again.' :
+        !ranked.length ? 'No open, unassigned issues found. Try another skill or repository.' :
+        failures.length && !snapshotDate ? 'Some searches could not be loaded.' : ''
+    };
+    if (skipped) notice.message += ' Searched the first four skills to limit GitHub requests.';
     setItems(ranked);
-    showFailures(snapshotDate ? [] : failures);
-    if (!ranked.length) {
-      status.textContent = failures.length && (!repos.length ? !issues.length : failures.length === repos.length) ? 'No searches could be loaded.'
-        : 'No open, unassigned issues found in the searched pages.';
-    }
-    if (!snapshotDate && failures.length && ranked.length) status.textContent += ' Some searches could not be loaded.';
-    if (skipped) status.textContent += ' Searched the first four skills to limit GitHub requests.';
   } catch (error) {
-    status.textContent = error.message || 'Something went wrong. Please try again.';
-    if (error.resetAt) status.textContent += ' Limit resets at ' + new Date(error.resetAt).toLocaleString() + '.';
+    if (sequence !== searchSequence) return;
+    notice = { snapshotDate: null, failures: [], rate: false, failed: true,
+      message: (error.message || 'Something went wrong. Please try again.') +
+        (error.resetAt ? ' Limit resets at ' + new Date(error.resetAt).toLocaleString() + '.' : '') };
+    showFiltered();
   } finally {
-    submit.disabled = false;
-    exampleButton.disabled = false;
-    focusResults(resultsTitle);
+    if (sequence === searchSequence) {
+      submit.disabled = false;
+      exampleButton.disabled = false;
+      if (!viewingSaved) focusResults(resultsTitle);
+    }
   }
 });
 

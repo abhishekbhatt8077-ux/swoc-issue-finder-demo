@@ -1,5 +1,5 @@
-import { normalizeSkill } from './skills.js?v=6';
-import { requestGitHub } from './github.js?v=6';
+import { normalizeSkill } from './skills.js?v=11';
+import { requestGitHub } from './github.js?v=11';
 
 const languages = new Map(['JavaScript','TypeScript','Python','C','C++','C#','Java','Go','Rust',
   'Ruby','PHP','Swift','Kotlin','Dart','HTML','CSS','Scala','R','Shell','Elixir'].map(name => [name.toLowerCase(), name]));
@@ -23,14 +23,17 @@ export async function discoverIssues(skills, fetcher = fetch) {
     const { data } = await requestGitHub('https://api.github.com/search/issues?' + params, fetcher);
     return (data.items ?? []).filter(issue => !issue.pull_request && issue.state === 'open' &&
       !issue.assignee && !issue.assignees?.length && !issue.repository?.archived)
-      .map(issue => ({ ...issue, language: entry.language,
+      .map(issue => ({ ...issue, language: entry.language ?? null,
         repository: (issue.repository_url ?? '').split('/repos/')[1] || '' }));
   }));
   const unique = new Map();
   const failures = [];
   settled.forEach((result, i) => {
     if (result.status === 'fulfilled') {
-      for (const issue of result.value) unique.set(issue.html_url, issue);
+      for (const issue of result.value) {
+        const previous = unique.get(issue.html_url);
+        unique.set(issue.html_url, { ...issue, language: issue.language || previous?.language || null });
+      }
     } else failures.push({ repo: selected[i].skill, kind: result.reason?.kind ?? null, reason: result.reason?.message || 'Search failed.',
       resetAt: result.reason?.resetAt ?? null });
   });
