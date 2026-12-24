@@ -1,5 +1,6 @@
+import { normalizeSkill } from './skills.js?v=5';
 export function parseSkills(input) {
-  return [...new Set(input.split(',').map(skill => skill.trim().toLowerCase()).filter(Boolean))];
+  return [...new Set(input.split(',').map(normalizeSkill).filter(Boolean))];
 }
 
 const beginnerLabels = new Set([
@@ -37,7 +38,7 @@ function containsSkill(text, skill) {
 
 // The input uses GitHub issue fields plus an optional repository language.
 export function rankIssues(issues, skills, now = Date.now()) {
-  const normalized = skills.map(skill => skill.toLowerCase().trim()).filter(Boolean);
+  const normalized = [...new Set(skills.map(normalizeSkill).filter(Boolean))];
   return issues
     .filter(issue => issue.state === 'open' && !issue.pull_request &&
       !issue.assignee && !(issue.assignees?.length) &&

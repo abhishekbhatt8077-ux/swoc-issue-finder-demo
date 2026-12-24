@@ -35,7 +35,7 @@ export class GitHubError extends Error {
   }
 }
 
-async function request(url, fetcher) {
+export async function requestGitHub(url, fetcher = fetch) {
   let response;
   try {
     response = await fetcher(url, {
@@ -62,10 +62,10 @@ async function request(url, fetcher) {
 
 export async function fetchRepoIssues(repo, fetcher = fetch) {
   const base = 'https://api.github.com/repos/' + repo;
-  const { data: metadata } = await request(base, fetcher);
+  const { data: metadata } = await requestGitHub(base, fetcher);
   const issues = [];
   for (let page = 1; page <= 3; page++) {
-    const { data, headers } = await request(base + '/issues?state=open&sort=updated&direction=desc&per_page=100&page=' + page, fetcher);
+    const { data, headers } = await requestGitHub(base + '/issues?state=open&sort=updated&direction=desc&per_page=100&page=' + page, fetcher);
     for (const issue of data) {
       if (!issue.pull_request && issue.state === 'open' && !issue.assignee && !issue.assignees?.length) {
         issues.push({ ...issue, language: metadata.language, repository: repo });

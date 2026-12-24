@@ -53,3 +53,23 @@ button.secondary:hover{background:#e4eee8}
   .issue{padding:12px}
   .filters .checkbox{align-items:flex-start}
 }
+.skill-chips{display:grid;gap:8px}
+.skill-chips fieldset{border:1px solid #d4dfd9;border-radius:8px;margin:0;padding:6px 10px 8px;min-width:0}
+.skill-chips legend{font-size:.8rem;font-weight:650;padding:0 4px}
+button.chip{width:auto;padding:4px 9px;margin:2px;background:white;color:#17634f;border:1px solid #9aada4;border-radius:16px;font-size:.8rem}
+button.chip[aria-pressed="true"]{background:#17634f;color:white;border-color:#17634f}
+.results-heading{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.save-issue{font-size:.8rem;padding:4px 9px;margin-top:6px}
+.theme-controls{display:flex;gap:8px;flex-wrap:wrap}
+.theme-controls button{padding:5px 10px;font-size:.85rem;width:auto}
+:root[data-theme="dark"]{color-scheme:dark;color:#e3ede8;background:#15221e}
+[data-theme="dark"] .panel,[data-theme="dark"] .issue{background:#20312a;border-color:#43594e}
+[data-theme="dark"] input,[data-theme="dark"] textarea,[data-theme="dark"] select,[data-theme="dark"] button.secondary,[data-theme="dark"] button.chip{background:#24372e;color:#e3ede8;border-color:#61796b}
+[data-theme="dark"] a,[data-theme="dark"] .eyebrow{color:#a5e3c6}
+[data-theme="dark"] small,[data-theme="dark"] .context,[data-theme="dark"] .issue-meta{color:#b6c9bf}
+[data-theme="dark"] .tag,[data-theme="dark"] #status{background:#304a3c;color:#d2efdf}
+[data-theme="dark"] .beginner-badge{background:#303c66;color:#e2e7ff;border-color:#697ba8}
+[data-theme="dark"] .inactive{background:#4a371c;color:#ffe3a4}
+[data-theme="dark"] button.chip[aria-pressed="true"]{background:#17634f;color:white}
+[data-theme="dark"] button.secondary:hover{background:#354c40}
+[data-theme="dark"] .skill-chips fieldset{border-color:#43594e}
