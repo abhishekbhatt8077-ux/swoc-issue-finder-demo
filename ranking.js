@@ -20,6 +20,14 @@ export function isBeginnerLabel(label) {
   return beginnerLabels.has(normalized);
 }
 
+const excludedLabels = new Set(['wontfix', "won't fix", 'duplicate', 'invalid', 'work in progress']);
+
+export function isExcludedLabel(label) {
+  const value = label.toLowerCase().trim().split(':').at(-1).trim()
+    .replace(/[-_\s]+/g, ' ');
+  return excludedLabels.has(value);
+}
+
 // Match whole skill names so short names such as R do not match every word.
 function containsSkill(text, skill) {
   const escaped = skill.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -32,7 +40,8 @@ export function rankIssues(issues, skills, now = Date.now()) {
   const normalized = skills.map(skill => skill.toLowerCase().trim()).filter(Boolean);
   return issues
     .filter(issue => issue.state === 'open' && !issue.pull_request &&
-      !issue.assignee && !(issue.assignees?.length))
+      !issue.assignee && !(issue.assignees?.length) &&
+      !(issue.labels ?? []).some(label => isExcludedLabel(typeof label === 'string' ? label : label.name ?? '')))
     .map(issue => {
       const labels = (issue.labels ?? []).map(label =>
         (typeof label === 'string' ? label : label.name ?? '').toLowerCase());

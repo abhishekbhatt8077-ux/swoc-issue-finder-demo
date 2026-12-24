@@ -1,4 +1,4 @@
-import { summarizeMatches } from './ranking.js?v=2';
+import { summarizeMatches } from './ranking.js?v=3';
 function labelNames(issue) {
   return (issue.labels ?? []).map(label => typeof label === 'string' ? label : label.name)
     .filter(Boolean);
