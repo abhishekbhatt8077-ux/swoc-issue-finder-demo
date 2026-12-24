@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;600;700&family=Gabarito:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=9">
+  <link rel="stylesheet" href="styles.css?v=10">
 </head>
 <body>
   <a class="skip-link" href="#results-title">Skip to results</a>
@@ -20,14 +20,13 @@
         <h1>SWoC <span>Issue Finder</span></h1>
       </div>
       <div class="theme-controls">
-        <button type="button" id="theme-toggle" class="outline" aria-pressed="false">Dark mode</button>
+        <button type="button" id="theme-toggle" class="outline">Dark mode</button>
         <button type="button" id="theme-system" class="outline" aria-label="Use system theme" hidden>System</button>
       </div>
     </div>
   </header>
   <main>
     <section class="hero" aria-labelledby="hero-title">
-      <p class="eyebrow">YOUR FIRST CONTRIBUTION</p>
       <h2 id="hero-title">I know <span id="selected-skills"></span> and I want my first open source issue.</h2>
       <form id="finder">
         <div class="popular">
@@ -39,9 +38,13 @@
           </details>
         </div>
         <div class="custom-skills">
-          <label for="skills">Type your skills</label>
-          <input id="skills" placeholder="e.g. Python, JavaScript" required aria-describedby="skills-help">
-          <small id="skills-help">Separate custom skills with commas, or choose a skill above.</small>
+          <label for="new-skill">Add another skill</label>
+          <div class="add-skill-row">
+            <input id="new-skill" placeholder="e.g. Markdown" maxlength="80" autocomplete="off">
+            <button type="button" id="add-skill" class="hero-outline">Add</button>
+          </div>
+          <input id="skills" type="hidden" hidden>
+          <small id="skill-error" role="alert" hidden>Choose or add at least one skill.</small>
         </div>
         <details id="repo-options">
           <summary>Repository URLs <span class="optional">(optional)</span></summary>
@@ -57,7 +60,7 @@
     </section>
     <section class="results-section" aria-labelledby="results-title">
       <div class="results-heading">
-        <div><p class="eyebrow">EXPLORE</p><h2 id="results-title" tabindex="-1">Sample issues</h2></div>
+        <h2 id="results-title" tabindex="-1">Example issues</h2>
         <div class="result-actions">
           <button type="button" id="copy-link" class="outline">Copy search link</button>
           <button type="button" id="view-saved" class="outline">Saved issues</button>
@@ -81,6 +84,6 @@
       <button id="show-more" type="button" class="outline" hidden>Show more</button>
     </section>
   </main>
-  <script type="module" src="app.js?v=9"></script>
+  <script type="module" src="app.js?v=10"></script>
 </body>
 </html>

@@ -2,24 +2,6 @@ export const EXAMPLE_SNAPSHOT = {
   "capturedAt": "2026-12-24T11:27:08.632Z",
   "issues": [
     {
-      "title": "[scanner] Goals and waste, phase 6: endings for findings still left with no goal (monitoring-gap, no-effect), and waste flags when waste is off or undecided (inbox.py, group.validate)",
-      "html_url": "https://github.com/AI-native-Systems-Research/ascender/issues/494",
-      "state": "open",
-      "labels": [
-        "enhancement",
-        "good first issue",
-        "help wanted",
-        "stage/010-actionable",
-        "stage/stalled",
-        "agent/scanner"
-      ],
-      "assignees": [],
-      "updated_at": "2026-12-24T11:26:44Z",
-      "comments": 1,
-      "language": "Python",
-      "repository": "AI-native-Systems-Research/ascender"
-    },
-    {
       "title": "Manual Search with Custom Search Field",
       "html_url": "https://github.com/Appz4Fun/Backlot/issues/93",
       "state": "open",

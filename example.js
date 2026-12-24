@@ -1,5 +1,5 @@
 import { discoverIssues } from './discovery.js?v=6';
-import { EXAMPLE_SNAPSHOT } from './example-snapshot.js?v=6';
+import { EXAMPLE_SNAPSHOT } from './example-snapshot.js?v=10';
 export const EXAMPLE = { repos: '', skills: 'Python, JavaScript' };
 
 export function runExample(reposInput, skillsInput, submit) {

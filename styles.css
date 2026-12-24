@@ -166,3 +166,9 @@ small { font-size: .84rem; }
 }
 .issue-title { align-items: center; }
 .issue h4 a { display: inline-flex; align-items: center; min-height: 44px; }
+
+.add-skill-row { display: flex; align-items: center; gap: 8px; max-width: 360px; }
+.add-skill-row input { min-width: 0; }
+.add-skill-row button { flex: none; }
+#skill-error { color: #ffdf98; }
+.results-heading h2 { overflow-wrap: anywhere; }

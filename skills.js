@@ -1,3 +1,5 @@
+export const POPULAR_SKILLS = ['Python','JavaScript','Java','C++','HTML','CSS','React','Node.js','Go','Documentation'];
+
 export const SKILL_GROUPS = {
   Languages: ['JavaScript','TypeScript','Python','Java','C','C++','C#','Go','Rust','Ruby','PHP'],
   Web: ['HTML','CSS','React','Node.js'],
@@ -25,4 +27,12 @@ export function toggleSkill(input, skill) {
   const values = input.split(',').map(value => value.trim()).filter(Boolean);
   const exists = skillSelected(input, skill);
   return (exists ? values.filter(value => normalizeSkill(value) !== normalizeSkill(skill)) : [...values, skill]).join(', ');
+}
+
+export function addSkills(input, addition) {
+  const values = input.split(',').map(value => value.trim()).filter(Boolean);
+  for (const skill of addition.split(',').map(value => value.trim()).filter(Boolean)) {
+    if (!values.some(value => normalizeSkill(value) === normalizeSkill(skill))) values.push(skill);
+  }
+  return values.join(', ');
 }

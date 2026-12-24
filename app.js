@@ -1,17 +1,17 @@
-import { samples, SAMPLE_DATE } from './samples.js?v=9';
-import { parseSkills, rankIssues } from './ranking.js?v=9';
-import { filterOptions, resultView } from './filters.js?v=9';
-import { parseRepoUrls } from './github.js?v=9';
-import { resolveTheme, loadTheme, saveTheme } from './theme.js?v=9';
-import { searchUrl, readSearchUrl, copySearchLink, focusResults } from './search-url.js?v=9';
-import { loadSaved, persistSaved, toggleSaved } from './saved.js?v=9';
-import { SKILL_GROUPS, skillSelected, toggleSkill } from './skills.js?v=9';
-import { discoverIssues } from './discovery.js?v=9';
-import { searchRepos } from './search.js?v=9';
-import { loadPreferences, savePreferences } from './preferences.js?v=9';
-import { issueActivity, relativeActivity } from './activity.js?v=9';
-import { runExample, searchExample } from './example.js?v=9';
-import { PAGE_SIZE, resultPage, issueLinkAttributes, groupIssues } from './display.js?v=9';
+import { samples, SAMPLE_DATE } from './samples.js?v=10';
+import { parseSkills, rankIssues } from './ranking.js?v=10';
+import { filterOptions, resultView } from './filters.js?v=10';
+import { parseRepoUrls } from './github.js?v=10';
+import { resolveTheme, loadTheme, saveTheme } from './theme.js?v=10';
+import { searchUrl, readSearchUrl, copySearchLink, focusResults } from './search-url.js?v=10';
+import { loadSaved, persistSaved, toggleSaved } from './saved.js?v=10';
+import { SKILL_GROUPS, POPULAR_SKILLS, skillSelected, toggleSkill, addSkills } from './skills.js?v=10';
+import { discoverIssues } from './discovery.js?v=10';
+import { searchRepos } from './search.js?v=10';
+import { loadPreferences, savePreferences } from './preferences.js?v=10';
+import { issueActivity, relativeActivity } from './activity.js?v=10';
+import { runExample, searchExample } from './example.js?v=10';
+import { PAGE_SIZE, resultPage, issueLinkAttributes, groupIssues, displayIssueTags, resultsHeading } from './display.js?v=10';
 const themeToggle = document.querySelector('#theme-toggle');
 const systemToggle = document.querySelector('#theme-system');
 const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
@@ -19,7 +19,7 @@ let themePreference = loadTheme();
 function applyTheme() {
   const theme = resolveTheme(themePreference, systemTheme.matches);
   document.documentElement.dataset.theme = theme;
-  themeToggle.setAttribute('aria-pressed', String(theme === 'dark'));
+  themeToggle.textContent = theme === 'dark' ? 'Light mode' : 'Dark mode';
   systemToggle.hidden = themePreference === 'system';
 }
 themeToggle.addEventListener('click', () => {
@@ -53,6 +53,17 @@ const submit = form.querySelector('[type="submit"]');
 const exampleButton = document.querySelector('#try-example');
 const reposInput = document.querySelector('#repos');
 const skillsInput = document.querySelector('#skills');
+const newSkill = document.querySelector('#new-skill');
+const skillError = document.querySelector('#skill-error');
+function addCustomSkill() {
+  if (newSkill.value.trim()) {
+    skillsInput.value = addSkills(skillsInput.value, newSkill.value);
+    newSkill.value = '';
+    skillError.hidden = true;
+    rememberInputs();
+    syncChips();
+  }
+}
 const preferences = loadPreferences();
 reposInput.value = preferences.repos;
 skillsInput.value = preferences.skills;
@@ -61,7 +72,11 @@ const popular = document.querySelector('#popular-skills');
 const selected = document.querySelector('#selected-skills');
 const chips = [];
 function syncChips() {
-  for (const [button, skill] of chips) button.setAttribute('aria-pressed', String(skillSelected(skillsInput.value, skill)));
+  for (const [button, skill] of chips) {
+    const isSelected = skillSelected(skillsInput.value, skill);
+    button.setAttribute('aria-pressed', String(isSelected));
+    if (popular.contains(button)) button.hidden = isSelected;
+  }
   selected.replaceChildren();
   const values = skillsInput.value.split(',').map(value => value.trim()).filter(Boolean);
   if (!values.length) {
@@ -80,7 +95,7 @@ function syncChips() {
       skillsInput.value = toggleSkill(skillsInput.value, skill);
       rememberInputs();
       syncChips();
-      skillsInput.focus();
+      newSkill.focus();
     });
     selected.append(button);
   }
@@ -92,13 +107,15 @@ function makeChip(skill) {
   button.textContent = skill;
   button.addEventListener('click', () => {
     skillsInput.value = toggleSkill(skillsInput.value, skill);
+    skillError.hidden = true;
     rememberInputs();
     syncChips();
+    if (button.hidden) selected.querySelectorAll('button')[selected.querySelectorAll('button').length - 1]?.focus();
   });
   chips.push([button, skill]);
   return button;
 }
-const popularSkills = ['JavaScript', 'Python', 'TypeScript', 'HTML', 'CSS'];
+const popularSkills = POPULAR_SKILLS;
 for (const skill of popularSkills) popular.append(makeChip(skill));
 for (const [group, values] of Object.entries(SKILL_GROUPS)) {
   const field = document.createElement('fieldset');
@@ -108,15 +125,24 @@ for (const [group, values] of Object.entries(SKILL_GROUPS)) {
   for (const skill of values.filter(value => !popularSkills.includes(value))) field.append(makeChip(skill));
   chipContainer.append(field);
 }
-skillsInput.addEventListener('input', syncChips);
+document.querySelector('#add-skill').addEventListener('click', () => {
+  addCustomSkill();
+  newSkill.focus();
+});
+newSkill.addEventListener('keydown', event => {
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    addCustomSkill();
+  }
+});
 syncChips();
 function rememberInputs() {
   savePreferences({ repos: reposInput.value, skills: skillsInput.value });
 }
 reposInput.addEventListener('input', rememberInputs);
-skillsInput.addEventListener('input', rememberInputs);
 let pendingExample = false;
 exampleButton.addEventListener('click', () => {
+  newSkill.value = '';
   runExample(reposInput, skillsInput, () => {
     pendingExample = true;
     form.requestSubmit();
@@ -144,11 +170,11 @@ const skillsFilter = document.querySelector('#skills-filter');
 let rankedItems = [];
 let savedItems = loadSaved();
 let viewingSaved = false;
-let browseTitle = 'Sample issues';
+let hasSearched = false;
+let activeSkills = [];
 const savedButton = document.querySelector('#view-saved');
 savedButton.addEventListener('click', () => {
   viewingSaved = !viewingSaved;
-  resultsTitle.textContent = viewingSaved ? 'Saved issues' : browseTitle;
   savedButton.textContent = viewingSaved ? 'Back to results' : 'Saved issues';
   visibleLimit = PAGE_SIZE;
   showFiltered();
@@ -176,6 +202,7 @@ function setItems(items) {
 
 function showFiltered() {
   if (viewingSaved) {
+    resultsTitle.textContent = 'Saved issues';
     const page = resultPage(savedItems, visibleLimit);
     render(page.items);
     filters.hidden = true;
@@ -185,6 +212,7 @@ function showFiltered() {
   }
   filters.hidden = !rankedItems.length;
   const { items: visible, total, matched } = resultView(rankedItems, labelFilter.value, languageFilter.value, skillsFilter.checked);
+  resultsTitle.textContent = hasSearched ? resultsHeading(visible.length, activeSkills) : 'Example issues';
   const page = resultPage(visible, visibleLimit);
   render(page.items);
   showMore.hidden = !page.hasMore;
@@ -246,17 +274,21 @@ function render(items) {
       body.append(meta);
       const tags = document.createElement('div');
       tags.className = 'tags';
-      for (const label of item.labels ?? []) {
+      const { tags: visibleTags, remaining } = displayIssueTags(item.labels);
+      for (const label of visibleTags) {
         const tag = document.createElement('span');
         tag.className = 'tag';
-        tag.textContent = typeof label === 'string' ? label : label.name;
+        tag.textContent = label;
         tags.append(tag);
       }
+      if (remaining) {
+        const more = document.createElement('span');
+        more.className = 'tag';
+        more.textContent = '+' + remaining;
+        more.setAttribute('aria-label', remaining + ' more labels');
+        tags.append(more);
+      }
       if (tags.childElementCount) body.append(tags);
-      const reason = document.createElement('p');
-      reason.className = 'reason';
-      reason.textContent = item.reason;
-      if (item.reason) body.append(reason);
       if (inactive) {
         const note = document.createElement('p');
         note.className = 'inactive';
@@ -308,13 +340,19 @@ function restoreSearchFromUrl() {
 window.addEventListener('popstate', restoreSearchFromUrl);
 form.addEventListener('submit', async event => {
   event.preventDefault();
+  addCustomSkill();
+  if (!skillsInput.value.trim()) {
+    skillError.hidden = false;
+    newSkill.focus();
+    return;
+  }
+  skillError.hidden = true;
   const isExample = pendingExample;
   pendingExample = false;
   snapshotNote.hidden = true;
   rateHint.hidden = true;
   viewingSaved = false;
   savedButton.textContent = 'Saved issues';
-  browseTitle = 'Results';
   rememberInputs();
   syncChips();
   showFailures([]);
@@ -322,7 +360,8 @@ form.addEventListener('submit', async event => {
   try {
     repos = reposInput.value.trim() ? parseRepoUrls(reposInput.value) : [];
   } catch (error) {
-    resultsTitle.textContent = 'Results';
+    hasSearched = true;
+    activeSkills = skillsInput.value.split(',').map(value => value.trim()).filter(Boolean);
     setItems([]);
     status.textContent = error.message;
     reposInput.focus();
@@ -333,8 +372,10 @@ form.addEventListener('submit', async event => {
     if (url !== location.href) history.pushState(null, '', url);
   }
   const skills = parseSkills(skillsInput.value);
-  resultsTitle.textContent = 'Results';
+  hasSearched = true;
+  activeSkills = skillsInput.value.split(',').map(value => value.trim()).filter(Boolean);
   setItems([]);
+  resultsTitle.textContent = 'Searching issues…';
   status.textContent = 'Searching GitHub for open issues…';
   submit.disabled = true;
   exampleButton.disabled = true;
