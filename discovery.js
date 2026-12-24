@@ -1,5 +1,5 @@
-import { normalizeSkill } from './skills.js?v=5';
-import { requestGitHub } from './github.js?v=5';
+import { normalizeSkill } from './skills.js?v=6';
+import { requestGitHub } from './github.js?v=6';
 
 const languages = new Map(['JavaScript','TypeScript','Python','C','C++','C#','Java','Go','Rust',
   'Ruby','PHP','Swift','Kotlin','Dart','HTML','CSS','Scala','R','Shell','Elixir'].map(name => [name.toLowerCase(), name]));
@@ -31,7 +31,7 @@ export async function discoverIssues(skills, fetcher = fetch) {
   settled.forEach((result, i) => {
     if (result.status === 'fulfilled') {
       for (const issue of result.value) unique.set(issue.html_url, issue);
-    } else failures.push({ repo: selected[i].skill, reason: result.reason?.message || 'Search failed.',
+    } else failures.push({ repo: selected[i].skill, kind: result.reason?.kind ?? null, reason: result.reason?.message || 'Search failed.',
       resetAt: result.reason?.resetAt ?? null });
   });
   return { issues: [...unique.values()], failures, skipped: Math.max(0, queries.length - selected.length) };

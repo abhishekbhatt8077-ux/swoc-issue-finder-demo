@@ -73,3 +73,12 @@ button.chip[aria-pressed="true"]{background:#17634f;color:white;border-color:#17
 [data-theme="dark"] button.chip[aria-pressed="true"]{background:#17634f;color:white}
 [data-theme="dark"] button.secondary:hover{background:#354c40}
 [data-theme="dark"] .skill-chips fieldset{border-color:#43594e}
+#repo-options{border:1px solid #9aada4;border-radius:8px;padding:8px 12px}
+#repo-options summary{cursor:pointer;font-weight:650}
+#repo-options[open] summary{margin-bottom:8px}
+#repo-options textarea{margin:6px 0}
+.result-actions{display:flex;gap:8px;flex-wrap:wrap}
+.result-actions button{padding:6px 10px;font-size:.85rem;width:auto}
+#copy-status:empty{display:none}
+#copy-fallback{margin-bottom:8px}
+#results-title:focus{outline:2px solid #338a72;outline-offset:3px}

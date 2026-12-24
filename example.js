@@ -1,10 +1,17 @@
-export const EXAMPLE = {
-  repos: 'https://github.com/stdlib-js/stdlib\nhttps://github.com/6529-Collections/6529-translate',
-  skills: 'JavaScript, Markdown, HTML, CSS'
-};
+import { discoverIssues } from './discovery.js?v=6';
+import { EXAMPLE_SNAPSHOT } from './example-snapshot.js?v=6';
+export const EXAMPLE = { repos: '', skills: 'Python, JavaScript' };
 
 export function runExample(reposInput, skillsInput, submit) {
   reposInput.value = EXAMPLE.repos;
   skillsInput.value = EXAMPLE.skills;
   submit();
+}
+
+export async function searchExample(skills, discover = discoverIssues) {
+  const result = await discover(skills);
+  if (!result.issues.length && result.failures.some(failure => failure.kind === 'rate-limit')) {
+    return { issues: EXAMPLE_SNAPSHOT.issues, failures: result.failures, snapshotDate: EXAMPLE_SNAPSHOT.capturedAt };
+  }
+  return result;
 }

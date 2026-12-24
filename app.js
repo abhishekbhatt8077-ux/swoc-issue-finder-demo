@@ -1,17 +1,17 @@
-import { samples } from './samples.js?v=5';
-import { parseSkills, rankIssues } from './ranking.js?v=5';
-import { filterOptions, resultView } from './filters.js?v=5';
-import { parseRepoUrls } from './github.js?v=5';
-import { resolveTheme, loadTheme, saveTheme } from './theme.js?v=5';
-import { searchUrl, readSearchUrl } from './search-url.js?v=5';
-import { loadSaved, persistSaved, toggleSaved } from './saved.js?v=5';
-import { SKILL_GROUPS, skillSelected, toggleSkill } from './skills.js?v=5';
-import { discoverIssues } from './discovery.js?v=5';
-import { searchRepos } from './search.js?v=5';
-import { loadPreferences, savePreferences } from './preferences.js?v=5';
-import { issueActivity, relativeActivity } from './activity.js?v=5';
-import { runExample } from './example.js?v=5';
-import { PAGE_SIZE, resultPage, issueLinkAttributes } from './display.js?v=5';
+import { samples } from './samples.js?v=6';
+import { parseSkills, rankIssues } from './ranking.js?v=6';
+import { filterOptions, resultView } from './filters.js?v=6';
+import { parseRepoUrls } from './github.js?v=6';
+import { resolveTheme, loadTheme, saveTheme } from './theme.js?v=6';
+import { searchUrl, readSearchUrl, copySearchLink, focusResults } from './search-url.js?v=6';
+import { loadSaved, persistSaved, toggleSaved } from './saved.js?v=6';
+import { SKILL_GROUPS, skillSelected, toggleSkill } from './skills.js?v=6';
+import { discoverIssues } from './discovery.js?v=6';
+import { searchRepos } from './search.js?v=6';
+import { loadPreferences, savePreferences } from './preferences.js?v=6';
+import { issueActivity, relativeActivity } from './activity.js?v=6';
+import { runExample, searchExample } from './example.js?v=6';
+import { PAGE_SIZE, resultPage, issueLinkAttributes } from './display.js?v=6';
 const themeToggle = document.querySelector('#theme-toggle');
 const systemToggle = document.querySelector('#theme-system');
 const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
@@ -88,8 +88,27 @@ function rememberInputs() {
 }
 reposInput.addEventListener('input', rememberInputs);
 skillsInput.addEventListener('input', rememberInputs);
+let pendingExample = false;
 exampleButton.addEventListener('click', () => {
-  runExample(reposInput, skillsInput, () => form.requestSubmit());
+  runExample(reposInput, skillsInput, () => {
+    pendingExample = true;
+    form.requestSubmit();
+  });
+});
+const snapshotNote = document.querySelector('#snapshot-note');
+const rateHint = document.querySelector('#rate-hint');
+const copyStatus = document.querySelector('#copy-status');
+const copyFallback = document.querySelector('#copy-fallback');
+document.querySelector('#copy-link').addEventListener('click', async () => {
+  const url = searchUrl(location.href, reposInput.value, skillsInput.value);
+  const copied = await copySearchLink(url, navigator.clipboard);
+  copyFallback.hidden = copied;
+  copyStatus.textContent = copied ? 'Search link copied.' : 'Copy the search link below.';
+  if (!copied) {
+    copyFallback.value = url;
+    copyFallback.focus();
+    copyFallback.select();
+  }
 });
 const filters = document.querySelector('#filters');
 const labelFilter = document.querySelector('#label-filter');
@@ -242,6 +261,10 @@ function restoreSearchFromUrl() {
 window.addEventListener('popstate', restoreSearchFromUrl);
 form.addEventListener('submit', async event => {
   event.preventDefault();
+  const isExample = pendingExample;
+  pendingExample = false;
+  snapshotNote.hidden = true;
+  rateHint.hidden = true;
   viewingSaved = false;
   savedButton.textContent = 'Saved issues';
   browseTitle = 'Results';
@@ -269,15 +292,22 @@ form.addEventListener('submit', async event => {
   submit.disabled = true;
   exampleButton.disabled = true;
   try {
-    const { issues, failures, skipped = 0 } = repos.length ? await searchRepos(repos) : await discoverIssues(skills);
+    const result = repos.length ? await searchRepos(repos) :
+      isExample ? await searchExample(skills) : await discoverIssues(skills);
+    const { issues, failures, skipped = 0, snapshotDate } = result;
+    if (snapshotDate) {
+      snapshotNote.textContent = 'Saved example results · captured ' + new Date(snapshotDate).toLocaleDateString();
+      snapshotNote.hidden = false;
+    }
+    rateHint.hidden = !(repos.length && failures.some(failure => failure.kind === 'rate-limit'));
     const ranked = rankIssues(issues, skills);
     setItems(ranked);
-    showFailures(failures);
+    showFailures(snapshotDate ? [] : failures);
     if (!ranked.length) {
       status.textContent = failures.length && (!repos.length ? !issues.length : failures.length === repos.length) ? 'No searches could be loaded.'
         : 'No open, unassigned issues found in the searched pages.';
     }
-    if (failures.length && ranked.length) status.textContent += ' Some searches could not be loaded.';
+    if (!snapshotDate && failures.length && ranked.length) status.textContent += ' Some searches could not be loaded.';
     if (skipped) status.textContent += ' Searched the first four skills to limit GitHub requests.';
   } catch (error) {
     status.textContent = error.message || 'Something went wrong. Please try again.';
@@ -285,6 +315,7 @@ form.addEventListener('submit', async event => {
   } finally {
     submit.disabled = false;
     exampleButton.disabled = false;
+    focusResults(resultsTitle);
   }
 });
 
